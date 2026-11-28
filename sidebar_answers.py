@@ -654,27 +654,29 @@ def show_questions_sidebar():
             return
 
         for i, item in enumerate(data):
-          if os.environ.get("DEBUGGING", None):
-            st.subheader(f"Question {i+1}:")
-            st.write(item.get("question", "Question non disponible"))
+            question_text = item.get("question", "Question non disponible")
+            if os.environ.get("DEBUGGING", None):
+                st.subheader(f"Question {i+1}:")
+                st.write(question_text)
 
-            st.markdown("**Réponse(s) Attendue(s):**")
-            ground_truths = item.get("ground_truth", [])
-            if not ground_truths:
-                st.caption("Aucune image de référence trouvée.")
+                st.markdown("**Réponse(s) Attendue(s):**")
+                ground_truths = item.get("ground_truth", [])
+                if not ground_truths:
+                    st.caption("Aucune image de référence trouvée.")
+                else:
+                    for gt in ground_truths:
+                        gt_details = f"""
+                        - **ID:** {gt.get('ID', 'N/A')}
+                        - **Contenu:** {gt.get('content', 'N/A')}
+                        - **Année:** {gt.get('year', 'N/A')}
+                        - **Localité:** {gt.get('locality', 'N/A')}
+                        - **Lien:** [link]({gt.get('cloud_link', '#')})
+                        """
+                        st.markdown(gt_details, unsafe_allow_html=True)
+                st.divider()
             else:
-                for gt in ground_truths:
-                    gt_details = f"""
-                    - **ID:** {gt.get('ID', 'N/A')}
-                    - **Contenu:** {gt.get('content', 'N/A')}
-                    - **Année:** {gt.get('year', 'N/A')}
-                    - **Localité:** {gt.get('locality', 'N/A')}
-                    - **Lien:** [link]({gt.get('cloud_link', '#')})
-                    """
-                    st.markdown(gt_details, unsafe_allow_html=True)
-            st.divider()  # Add a visual separator between questions
-          else : 
-            st.write(item.get("question", "Question non disponible"))
+                if st.button(question_text, key=f"example_q_{i}", width="stretch"):
+                    st.session_state["pending_question"] = question_text
             
 
 

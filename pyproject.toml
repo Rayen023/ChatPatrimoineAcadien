@@ -1,13 +1,11 @@
 [project]
 name = "patrimoineimages"
 version = "0.1.0"
-description = "Add your description here"
+description = "ChatPatrimoineAcadien Streamlit assistant for historical Acadian images"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "langchain",
-    "langchain-cohere",
-    "langchain-google-genai",
+    "langchain-core",
     "langchain-openai",
     "langchain-pinecone",
     "langchain-voyageai",
