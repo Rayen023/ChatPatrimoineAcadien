@@ -22,9 +22,30 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+def get_env_variable(var_name: str):
+    value = os.environ.get(var_name)
+    if value is not None and value.strip() != "":
+        return value.strip()
+    try:
+        if var_name in st.secrets:
+            secret_value = st.secrets[var_name]
+            if isinstance(secret_value, str):
+                if secret_value.strip() != "":
+                    return secret_value.strip()
+            elif secret_value is not None:
+                return secret_value
+    except Exception:
+        pass
+    return None
+
+
 PINECONE_INDEX_NAME = "short-descriptions"
 WELCOME_MESSAGE = "Comment puis-je vous aider ? | How can I help you ?"
-MODEL_NAME = "inception/mercury-3"
+MODEL_NAME = (
+    get_env_variable("DEFAULT_MODEL")
+    or get_env_variable("MODEL_NAME")
+    or "deepseek/deepseek-v4.1-flash-1017"
+)
 
 SYSTEM_MESSAGE_CONTENT = """
 Vous êtes un assistant spécialisé dans la recherche d'images historiques. Votre rôle est de trouver et retourner des liens d'images pertinentes depuis l'archive du CEAAC (Centre d'études acadiennes Anselme-Chiasson).
@@ -118,8 +139,8 @@ def get_compiled_graph():
     tools_by_name = {t.name: t for t in tools}
 
     llm = ChatOpenAI(
-        openai_api_key=os.environ.get("OPENROUTER_API_KEY"),
-        openai_api_base=os.environ.get("OPENROUTER_BASE_URL"),
+        openai_api_key=get_env_variable("OPENROUTER_API_KEY"),
+        openai_api_base=get_env_variable("OPENROUTER_BASE_URL"),
         model_name=MODEL_NAME,
         temperature=0,
         max_tokens=8096,
