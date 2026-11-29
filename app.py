@@ -93,6 +93,14 @@ if "messages" not in st.session_state:
 
 @st.cache_resource
 def get_retrieval_components():
+    search_k = int(os.environ.get("IMAGE_SEARCH_K", "").strip() or "40")
+    min_score = float(os.environ.get("IMAGE_SEARCH_MIN_SCORE", "").strip() or "0.4")
+    rerank_top_k = int(os.environ.get("IMAGE_RERANK_TOP_K", "").strip() or "20")
+    if not 1 <= rerank_top_k <= search_k:
+        raise ValueError("Set 1 <= IMAGE_RERANK_TOP_K <= IMAGE_SEARCH_K.")
+    if not 0 <= min_score <= 1:
+        raise ValueError("IMAGE_SEARCH_MIN_SCORE must be between 0 and 1.")
+
     embeddings = VoyageAIEmbeddings(model="voyage-3")
     vector_store = PineconeVectorStore(
         index_name=PINECONE_INDEX_NAME,
@@ -100,9 +108,9 @@ def get_retrieval_components():
     )
     base_retriever = vector_store.as_retriever(
         search_type="similarity_score_threshold",
-        search_kwargs={"k": 40, "score_threshold": 0.4},
+        search_kwargs={"k": search_k, "score_threshold": min_score},
     )
-    reranker = VoyageAIRerank(model="rerank-2", top_k=20)
+    reranker = VoyageAIRerank(model="rerank-2", top_k=rerank_top_k)
     return base_retriever, reranker
 
 
