@@ -18,3 +18,13 @@ Live demo: [https://images.chatacadien.ca/](https://images.chatacadien.ca/)
 - **Embeddings** use Voyage `voyage-4`, with `mongodb/voyage-4` through OpenRouter as a fallback.
 - **Reranking** uses Voyage `rerank-3`, with `mongodb/rerank-3-lite` and `cohere/rerank-5-fast` as fallbacks.
 - **Cloudflare R2**: Cloud storage for archival images
+
+## Development checks
+
+Install the development dependencies and run the lint and type checks from the project directory:
+
+```sh
+uv sync
+uv run ruff check .
+uv run pyright
+```

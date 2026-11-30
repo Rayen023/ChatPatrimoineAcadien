@@ -153,16 +153,16 @@ def get_compiled_graph():
     tools = [search_image_archive_tool]
 
     llm = ChatOpenAI(
-        openai_api_key=get_env_variable("OPENROUTER_API_KEY"),
-        openai_api_base=get_env_variable("OPENROUTER_BASE_URL"),
-        model_name=MODEL_NAME,
+        api_key=get_env_variable("OPENROUTER_API_KEY"),  # pyright: ignore[reportArgumentType]
+        base_url=get_env_variable("OPENROUTER_BASE_URL"),
+        model=MODEL_NAME,
         extra_body=(
             {"models": [MODEL_NAME, FALLBACK_MODEL]}
             if FALLBACK_MODEL and FALLBACK_MODEL != MODEL_NAME
             else None
         ),
         temperature=0,
-        max_tokens=get_chat_max_output_tokens(),
+        max_completion_tokens=get_chat_max_output_tokens(),
         timeout=float(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "45")),
         max_retries=int(os.environ.get("OPENROUTER_MAX_RETRIES", "1")),
         streaming=False,
