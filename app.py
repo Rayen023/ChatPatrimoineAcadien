@@ -1,22 +1,22 @@
-import asyncio
 import json
 import logging
 import os
 import re
 import time
-import uuid
+from functools import partial
 
 import streamlit as st
 from dotenv import load_dotenv
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 from langchain_pinecone import PineconeVectorStore
-from langchain_voyageai import VoyageAIEmbeddings, VoyageAIRerank
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
 
+from local_search import LocalFirstVectorStore
 from sidebar_answers import show_questions_sidebar
+from voyage_search import SearchEmbeddings, SearchReranker
 
 load_dotenv()
 
@@ -46,6 +46,14 @@ MODEL_NAME = (
     or get_env_variable("MODEL_NAME")
     or "deepseek/deepseek-v4.1-flash-1017"
 )
+FALLBACK_MODEL = get_env_variable("FALLBACK_MODEL")
+
+
+def get_chat_max_output_tokens():
+    limit = int(os.environ.get("CHAT_MAX_OUTPUT_TOKENS", "").strip() or "32768")
+    if limit < 1:
+        raise ValueError("CHAT_MAX_OUTPUT_TOKENS must be a positive integer.")
+    return limit
 
 SYSTEM_MESSAGE_CONTENT = """
 Vous êtes un assistant spécialisé dans la recherche d'images historiques. Votre rôle est de trouver et retourner des liens d'images pertinentes depuis l'archive du CEAAC (Centre d'études acadiennes Anselme-Chiasson).
@@ -84,14 +92,11 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
-if "thread_id" not in st.session_state:
-    st.session_state["thread_id"] = str(uuid.uuid4())
-
 if "messages" not in st.session_state:
     st.session_state["messages"] = [AIMessage(content=WELCOME_MESSAGE)]
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def get_retrieval_components():
     search_k = int(os.environ.get("IMAGE_SEARCH_K", "").strip() or "40")
     min_score = float(os.environ.get("IMAGE_SEARCH_MIN_SCORE", "").strip() or "0.4")
@@ -101,22 +106,25 @@ def get_retrieval_components():
     if not 0 <= min_score <= 1:
         raise ValueError("IMAGE_SEARCH_MIN_SCORE must be between 0 and 1.")
 
-    embeddings = VoyageAIEmbeddings(model="voyage-3")
-    vector_store = PineconeVectorStore(
-        index_name=PINECONE_INDEX_NAME,
-        embedding=embeddings,
+    vector_store = LocalFirstVectorStore(
+        PINECONE_INDEX_NAME,
+        partial(
+            PineconeVectorStore,
+            index_name=PINECONE_INDEX_NAME,
+            embedding=SearchEmbeddings(model="voyage-3"),
+        ),
     )
     base_retriever = vector_store.as_retriever(
         search_type="similarity_score_threshold",
         search_kwargs={"k": search_k, "score_threshold": min_score},
     )
-    reranker = VoyageAIRerank(model="rerank-2", top_k=rerank_top_k)
+    reranker = SearchReranker(top_k=rerank_top_k)
     return base_retriever, reranker
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def get_compiled_graph():
-    @tool(response_format="content_and_artifact")
+    @tool
     def search_image_archive_tool(query: str):
         """
         Récupère des informations liées à une requête dans l'archive d'images.
@@ -125,7 +133,7 @@ def get_compiled_graph():
             query (str): La requête de recherche pour trouver des images pertinentes
 
         Returns:
-            Tuple: (résultats sérialisés, documents récupérés)
+            Les résultats sérialisés.
         """
         base_retriever, reranker = get_retrieval_components()
         docs = base_retriever.invoke(query)
@@ -135,25 +143,28 @@ def get_compiled_graph():
         else:
             retrieved_docs = []
 
-        logger.info("Retrieved %d docs, reranked to %d docs", len(docs), len(retrieved_docs))
+        logger.info("Retrieved %d docs, selected %d docs", len(docs), len(retrieved_docs))
 
-        serialized = "\n\n".join(
+        return "\n\n".join(
             f"Source: {doc.metadata}\nContent: {doc.page_content}"
             for doc in retrieved_docs
         )
-        return serialized, retrieved_docs
 
     tools = [search_image_archive_tool]
-    tools_by_name = {t.name: t for t in tools}
 
     llm = ChatOpenAI(
         openai_api_key=get_env_variable("OPENROUTER_API_KEY"),
         openai_api_base=get_env_variable("OPENROUTER_BASE_URL"),
         model_name=MODEL_NAME,
+        extra_body=(
+            {"models": [MODEL_NAME, FALLBACK_MODEL]}
+            if FALLBACK_MODEL and FALLBACK_MODEL != MODEL_NAME
+            else None
+        ),
         temperature=0,
-        max_tokens=8096,
-        timeout=None,
-        max_retries=2,
+        max_tokens=get_chat_max_output_tokens(),
+        timeout=float(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "45")),
+        max_retries=int(os.environ.get("OPENROUTER_MAX_RETRIES", "1")),
         streaming=False,
     )
     llm_with_tools = llm.bind_tools(tools)
@@ -164,45 +175,27 @@ def get_compiled_graph():
         response = llm_with_tools.invoke(messages)
         return {"messages": [response]}
 
-    def tool_node(state: MessagesState):
-        result = []
-        for tool_call in state["messages"][-1].tool_calls:
-            selected_tool = tools_by_name[tool_call["name"]]
-            observation = selected_tool.invoke(tool_call)
-            if isinstance(observation, ToolMessage):
-                result.append(observation)
-            else:
-                result.append(
-                    ToolMessage(content=str(observation), tool_call_id=tool_call["id"])
-                )
-        return {"messages": result}
-
-    def should_continue(state: MessagesState):
-        last_message = state["messages"][-1]
-        if getattr(last_message, "tool_calls", None):
-            return "tool_node"
-        return END
-
     graph_builder = StateGraph(MessagesState)
     graph_builder.add_node("llm_call", llm_call)
-    graph_builder.add_node("tool_node", tool_node)
+    graph_builder.add_node("tools", ToolNode(tools, handle_tool_errors=False))
     graph_builder.add_edge(START, "llm_call")
-    graph_builder.add_conditional_edges(
-        "llm_call",
-        should_continue,
-        ["tool_node", END],
-    )
-    graph_builder.add_edge("tool_node", "llm_call")
+    graph_builder.add_conditional_edges("llm_call", tools_condition, ["tools", END])
+    graph_builder.add_edge("tools", "llm_call")
 
-    return graph_builder.compile(checkpointer=MemorySaver())
+    return graph_builder.compile()
+
+
+def retry_last_question():
+    st.session_state.pop("archive_response_failed", None)
 
 
 def reset_chat_history():
     st.session_state["messages"] = [AIMessage(content=WELCOME_MESSAGE)]
-    st.session_state["thread_id"] = str(uuid.uuid4())
+    st.session_state.pop("archive_context", None)
+    retry_last_question()
 
 
-@st.cache_data
+@st.cache_resource(show_spinner=False)
 def load_metadata():
     """Load metadata from JSON file and return a dictionary mapping cloud_link to item data."""
     json_path = os.path.join(
@@ -218,7 +211,7 @@ def load_metadata():
                     if "cloud_link" in item:
                         metadata_dict[item["cloud_link"]] = item
         except Exception as e:
-            logger.error("Error loading metadata file: %s", e)
+            logger.error("Error loading metadata file (%s)", type(e).__name__)
 
     return metadata_dict
 
@@ -297,48 +290,38 @@ with st.sidebar:
 display_chat_history()
 
 
-async def process_message(user_message):
-    st.chat_message("user").write(user_message)
-    st.session_state["messages"].append(HumanMessage(content=user_message))
-
-    spinner_container = st.empty()
-    response_container = st.empty()
-
-    final_response = ""
+def process_message():
+    history = st.session_state["messages"]
+    context = st.session_state.get("archive_context", history[1:-1])
     try:
-        graph = get_compiled_graph()
-        with spinner_container:
-            with st.spinner("Recherche dans l'archive..."):
-                async for step in graph.astream(
-                    {"messages": [HumanMessage(content=user_message)]},
-                    stream_mode="values",
-                    config={"configurable": {"thread_id": st.session_state["thread_id"]}},
-                ):
-                    if "messages" in step and step["messages"]:
-                        latest_message = step["messages"][-1]
-                        if latest_message.type == "ai" and latest_message.content:
-                            final_response = latest_message.content
+        with st.spinner("Recherche dans l'archive..."):
+            result = get_compiled_graph().invoke({"messages": [*context, history[-1]]})
+            messages = result["messages"]
+            last_message = messages[-1]
+            if not isinstance(last_message, AIMessage) or not last_message.text.strip():
+                raise ValueError("Archive search produced no response")
     except Exception as e:
-        logger.error("Error generating response: %s", e)
-        spinner_container.empty()
-        with response_container.container():
-            st.error(
-                "Une erreur temporaire s'est produite lors de la recherche. Veuillez réessayer."
-            )
+        logger.error("Archive search failed (%s)", type(e).__name__)
+        st.session_state["archive_response_failed"] = True
         return
 
-    spinner_container.empty()
-
-    if final_response:
-        st.session_state["messages"].append(AIMessage(content=final_response))
-
-        with response_container.container():
-            with st.chat_message("assistant"):
-                display_message_with_images(st, final_response)
+    st.session_state["archive_context"] = messages
+    history.append(AIMessage(content=last_message.text, id=last_message.id))
+    with st.chat_message("assistant"):
+        display_message_with_images(st, last_message.text)
 
 
 # Handle user input (either typed or clicked from sidebar examples)
 pending_question = st.session_state.pop("pending_question", None)
 user_message = st.chat_input("Message ChatPatrimoineAcadien...") or pending_question
 if user_message:
-    asyncio.run(process_message(user_message))
+    st.chat_message("user").write(user_message)
+    st.session_state["messages"].append(HumanMessage(content=user_message))
+    retry_last_question()
+
+if isinstance(st.session_state["messages"][-1], HumanMessage):
+    if not st.session_state.get("archive_response_failed"):
+        process_message()
+    if st.session_state.get("archive_response_failed"):
+        st.warning("La recherche n'a pas abouti. Veuillez réessayer.")
+        st.button("Réessayer", on_click=retry_last_question)

@@ -10,6 +10,7 @@ dependencies = [
     "langchain-pinecone",
     "langchain-voyageai",
     "langgraph",
+    "numpy>=2.5.5",
     "python-dotenv",
     "streamlit",
 ]
