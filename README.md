@@ -14,6 +14,7 @@ Live demo: [https://images.chatacadien.ca/](https://images.chatacadien.ca/)
 - **LangGraph**: Orchestration framework for agent workflows
 - **Streamlit**: Web interface and UI components
 - **Pinecone**: Vector database for embeddings and metadata storage
-- **OpenRouter API**: Gateway for accessing various language models
-- **Voyage AI**: Embeddings and Reranker for semantic similarity context retrieval
+- **Chat models** use `anthropic/claude-haiku-5.5` via OpenRouter, with `openai/gpt-6.1-terra` as a fallback.
+- **Embeddings** use Voyage `voyage-4`, with `mongodb/voyage-4` through OpenRouter as a fallback.
+- **Reranking** uses Voyage `rerank-3`, with `mongodb/rerank-3-lite` and `cohere/rerank-5-fast` as fallbacks.
 - **Cloudflare R2**: Cloud storage for archival images
