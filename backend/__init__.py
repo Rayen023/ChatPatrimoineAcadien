@@ -1,0 +1,1 @@
+"""ChatPatrimoineAcadien FastAPI backend package."""

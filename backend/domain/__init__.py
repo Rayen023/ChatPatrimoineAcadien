@@ -1,0 +1,1 @@
+"""ChatPatrimoineAcadien domain package."""
