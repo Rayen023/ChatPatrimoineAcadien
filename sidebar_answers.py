@@ -637,54 +637,44 @@ french_json_data_string = """
 
 data = json.loads(french_json_data_string)
 
+STARTER_EXAMPLES = (
+    ("Invasion de chenilles", 0),
+    ("Le centre d’Acadieville", 11),
+    ("La Visite des quatre en 1968", 9),
+)
+
+EXAMPLES_BY_TOPIC = {
+    "Fêtes et vie quotidienne": (0, 1, 2, 3, 4, 5, 6, 7, 13),
+    "Bâtiments et lieux": (11, 12, 28, 29),
+    "Éducation et économie": (15, 19, 20),
+    "Associations et événements publics": (
+        8, 9, 10, 14, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 30
+    ),
+}
+
+
+def use_example(index: int):
+    st.session_state["archive_query"] = data[index]["question"]
+
 
 def show_questions_sidebar():
-    """
-    Displays questions and ground truth data in the Streamlit sidebar,
-    hidden within an expander.
-
-    Args:
-        data (list): A list of dictionaries, where each dictionary
-                     contains 'question' and 'ground_truth' keys.
-                     The 'ground_truth' is a list of image details.
-    """
-    with st.sidebar.expander("Questions exemples", expanded=False):
-        if not data:
-            st.write("Aucune donnée de question à afficher.")
+    with st.expander("Parcourir les exemples"):
+        topic = st.selectbox("Sujet", list(EXAMPLES_BY_TOPIC))
+        if topic is None:
             return
+        index = st.selectbox(
+            "Exemple",
+            EXAMPLES_BY_TOPIC[topic],
+            format_func=lambda choice: data[choice]["question"],
+        )
+        if index is None:
+            return
+        st.button("Modifier cet exemple", on_click=use_example, args=(index,))
 
-        for i, item in enumerate(data):
-            question_text = item.get("question", "Question non disponible")
-            if os.environ.get("DEBUGGING", None):
-                st.subheader(f"Question {i+1}:")
-                st.write(question_text)
-
-                st.markdown("**Réponse(s) Attendue(s):**")
-                ground_truths = item.get("ground_truth", [])
-                if not ground_truths:
-                    st.caption("Aucune image de référence trouvée.")
-                else:
-                    for gt in ground_truths:
-                        gt_details = f"""
-                        - **ID:** {gt.get('ID', 'N/A')}
-                        - **Contenu:** {gt.get('content', 'N/A')}
-                        - **Année:** {gt.get('year', 'N/A')}
-                        - **Localité:** {gt.get('locality', 'N/A')}
-                        - **Lien:** [link]({gt.get('cloud_link', '#')})
-                        """
-                        st.markdown(gt_details, unsafe_allow_html=True)
-                st.divider()
-            else:
-                if st.button(question_text, key=f"example_q_{i}", width="stretch"):
-                    st.session_state["pending_question"] = question_text
-            
-
-
-# Example of how to call the function in your Streamlit app:
-# show_questions_sidebar(french_data)
-
-# To run this:
-# 1. Save the code as a Python file (e.g., `app.py`).
-# 2. Make sure you have streamlit installed (`pip install streamlit`).
-# 3. Run `streamlit run app.py` in your terminal.
-# 4. Check the sidebar in the browser window that opens. Click the expander.
+        if os.environ.get("DEBUGGING"):
+            st.markdown("**Images de référence**")
+            for image in data[index].get("ground_truth", []):
+                st.markdown(
+                    f"[{image['ID']}]({image['cloud_link']}) · {image['content']} · "
+                    f"{image['year']} · {image['locality']}"
+                )
