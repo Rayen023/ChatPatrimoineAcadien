@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router";
 import {
   APP_ICONS,
   AppShell,
@@ -26,27 +27,47 @@ interface ExamplesPayload {
 }
 
 export default function ChatRoute() {
-  const [language, setLanguage] = useState<Language>("fr");
+  const [params, setParams] = useSearchParams();
+  const language: Language = params.get("lang") === "en" ? "en" : "fr";
+  const updateParam = (key: string, value: string) => {
+    const updated = new URLSearchParams(params);
+    if (value) updated.set(key, value);
+    else updated.delete(key);
+    setParams(updated, { preventScrollReset: true });
+  };
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const [examples, setExamples] = useState<ExamplesPayload>({
     starters: [],
     topics: [],
   });
 
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [attempt, retry] = useState(0);
   const strings = STRINGS[language];
   const common = COMMON_UI_COPY[language];
 
   useEffect(() => {
+    setLoadState("loading");
     let cancelled = false;
     fetch(`/api/examples?lang=${language}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: ExamplesPayload | null) => {
-        if (data && !cancelled) setExamples(data);
+        if (cancelled) return;
+        if (!data) throw new Error("Missing data");
+        setExamples(data);
+        setLoadState("ready");
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadState("error");
+      });
     return () => {
       cancelled = true;
     };
-  }, [language]);
+  }, [language, attempt]);
 
   const {
     messages,
@@ -61,6 +82,12 @@ export default function ChatRoute() {
     reset,
   } = useChat({ endpoint: "/api/chat" });
 
+  const insertQuestion = (question: string) => {
+    setDraft((current) =>
+      current.trim() ? current + "\n" + question : question,
+    );
+  };
+
   return (
     <AppShell
       brandTitle={strings.title}
@@ -68,7 +95,12 @@ export default function ChatRoute() {
       openMenuLabel={common.openMenu}
       closeMenuLabel={common.close}
       storageKey="chatpatrimoine.sidebarWidth"
-      headerRight={<LanguageToggle language={language} onChange={setLanguage} />}
+      headerRight={
+        <LanguageToggle
+          language={language}
+          onChange={(next) => updateParam("lang", next)}
+        />
+      }
       sidebarContent={(closeMobile) => (
         <div className="space-y-4">
           <ConfirmButton
@@ -82,14 +114,32 @@ export default function ChatRoute() {
 
           <hr className="border-[var(--border-subtle)]" />
 
-          <ExamplesPanel
-            topics={examples.topics}
-            strings={strings}
-            onSelectQuestion={(question) => {
-              setDraft(question);
-              closeMobile();
-            }}
-          />
+          {loadState === "loading" ? (
+            <p role="status">
+              {language === "fr" ? "Chargement…" : "Loading…"}
+            </p>
+          ) : loadState === "error" ? (
+            <div role="alert" className="text-sm">
+              {language === "fr"
+                ? "Chargement impossible. "
+                : "Could not load questions. "}
+              <button
+                className="underline hover:text-[var(--accent)]"
+                onClick={() => retry(attempt + 1)}
+              >
+                {language === "fr" ? "Réessayer" : "Retry"}
+              </button>
+            </div>
+          ) : (
+            <ExamplesPanel
+              topics={examples.topics}
+              strings={strings}
+              onSelectQuestion={(question) => {
+                insertQuestion(question);
+                closeMobile();
+              }}
+            />
+          )}
 
           <RelatedAppsPanel currentApp="patrimoine" language={language} />
         </div>
@@ -117,8 +167,8 @@ export default function ChatRoute() {
           logoSrc={APP_ICONS.patrimoine}
           intro={strings.intro}
           starterPrompt={common.starterPrompt}
-          starters={examples.starters}
-          onSelectStarter={setDraft}
+          starters={loadState === "ready" ? examples.starters : []}
+          onSelectStarter={insertQuestion}
         />
       ) : (
         <Transcript

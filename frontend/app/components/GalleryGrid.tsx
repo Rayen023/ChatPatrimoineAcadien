@@ -51,21 +51,23 @@ export function GalleryGrid({
               type="button"
               onClick={() => setLightboxItem(item)}
               aria-label={`${strings.enlarge} ${item.title}`}
-              className="group relative h-72 w-full overflow-hidden bg-[var(--bg-subtle)] sm:h-80 md:h-96"
+              className="group focus-visible:-outline-offset-4 relative h-72 w-full overflow-hidden bg-[var(--bg-subtle)] sm:h-80 md:h-96"
             >
               <img
+                width={640}
+                height={480}
                 src={item.url}
                 alt={item.title}
                 loading="lazy"
                 className="h-full w-full object-contain transition-transform duration-200 ease-out group-hover:scale-[1.02]"
               />
-              <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded bg-[#1f1b18]/75 px-2.5 py-1.5 text-xs font-medium text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded bg-[#1f1b18]/75 px-2.5 py-1.5 text-xs font-medium text-white opacity-100 pointer-fine:opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
                 <Maximize2 className="h-3.5 w-3.5" />
                 <span>{strings.enlarge}</span>
               </span>
             </button>
 
-            <figcaption className="flex flex-1 flex-col justify-between gap-2.5 p-4 text-xs">
+            <figcaption className="wrap-anywhere flex flex-1 flex-col justify-between gap-2.5 p-4 text-xs">
               <div className="space-y-1.5">
                 <a
                   href={item.url}
@@ -103,7 +105,7 @@ export function GalleryGrid({
         closeLabel={strings.close}
         maxWidthClassName="max-w-5xl"
         backdropClassName="bg-[#1f1b18]/75 backdrop-blur-xs"
-        bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
+        bodyClassName="min-h-0 overflow-y-auto overscroll-contain wrap-anywhere"
         headerActions={
           lightboxItem && (
             <a
@@ -122,9 +124,11 @@ export function GalleryGrid({
           <>
             <div className="flex min-h-0 flex-1 items-center justify-center bg-[#1f1b18] p-4">
               <img
+                width={1200}
+                height={900}
                 src={lightboxItem.url}
                 alt={lightboxItem.title}
-                className="max-h-[72vh] w-auto object-contain"
+                className="max-h-[72vh] h-auto w-auto object-contain"
               />
             </div>
 
