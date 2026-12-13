@@ -38,7 +38,7 @@ export const STRINGS: Record<Language, PatrimoineStrings> = {
     allTopics: "Tous",
     noExamplesMatch: "Aucun exemple ne correspond à ce filtre.",
     footerAttribution:
-      "© R. Ghali et S. A. Selouani 2025. Projet développé dans le cadre d'un partenariat du CFRIA avec le Centre Anselme Chiasson de la bibliothèque Champlain de l'Université de Moncton et Assomption Vie.",
+      "© 2025 Rayen Ghali et Sid Ahmed Selouani. Tous droits réservés. Projet développé dans le cadre d’un partenariat du CFRIA avec le Centre Anselme Chiasson de la bibliothèque Champlain de l’Université de Moncton et Assomption Vie.",
     thinking: "Recherche dans les archives…",
     retrieval: "Recherche dans les archives…",
     writing: "Préparation des résultats…",
@@ -69,7 +69,7 @@ export const STRINGS: Record<Language, PatrimoineStrings> = {
     allTopics: "All",
     noExamplesMatch: "No example matches this filter.",
     footerAttribution:
-      "© R. Ghali and S. A. Selouani 2025. Developed in partnership between CFRIA, the Anselme Chiasson Centre at Université de Moncton’s Champlain Library, and Assumption Life.",
+      "© 2025 Rayen Ghali and Sid Ahmed Selouani. All rights reserved. Developed in partnership between CFRIA, the Anselme Chiasson Centre at the Université de Moncton’s Champlain Library, and Assumption Life.",
     thinking: "Searching the archives…",
     retrieval: "Searching the archives…",
     writing: "Preparing results…",
