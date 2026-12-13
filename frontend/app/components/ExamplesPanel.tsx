@@ -22,16 +22,23 @@ export function ExamplesPanel({
   const [query, setQuery] = useState("");
   const [activeTopic, setActiveTopic] = useState<string>("all");
 
+  const effectiveTopic =
+    activeTopic === "all" || topics.some((g) => g.topic === activeTopic)
+      ? activeTopic
+      : "all";
+
   const filteredQuestions = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return topics
-      .filter((group) => activeTopic === "all" || group.topic === activeTopic)
+      .filter(
+        (group) => effectiveTopic === "all" || group.topic === effectiveTopic,
+      )
       .flatMap((group) =>
         group.questions
           .filter((q) => !normalized || q.toLowerCase().includes(normalized))
           .map((q) => ({ topic: group.topic, question: q })),
       );
-  }, [topics, activeTopic, query]);
+  }, [topics, effectiveTopic, query]);
 
   return (
     <CollapsibleCard
@@ -48,7 +55,7 @@ export function ExamplesPanel({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={strings.filterExamples}
           aria-label={strings.filterExamples}
-          className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-page)] py-1.5 pr-2.5 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+          className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] py-1.5 pr-2.5 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
         />
       </div>
 
@@ -56,8 +63,8 @@ export function ExamplesPanel({
         <button
           type="button"
           onClick={() => setActiveTopic("all")}
-          className={`rounded-full px-2.5 py-1 text-[0.7rem] font-medium transition-[background-color,color] duration-150 ${
-            activeTopic === "all"
+          className={`rounded px-2.5 py-1 text-[0.7rem] font-medium transition-[background-color,color] duration-150 ${
+            effectiveTopic === "all"
               ? "bg-[var(--accent)] text-white"
               : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           }`}
@@ -69,8 +76,8 @@ export function ExamplesPanel({
             key={group.topic}
             type="button"
             onClick={() => setActiveTopic(group.topic)}
-            className={`rounded-full px-2.5 py-1 text-[0.7rem] font-medium transition-[background-color,color] duration-150 ${
-              activeTopic === group.topic
+            className={`rounded px-2.5 py-1 text-[0.7rem] font-medium transition-[background-color,color] duration-150 ${
+              effectiveTopic === group.topic
                 ? "bg-[var(--accent)] text-white"
                 : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
@@ -91,7 +98,7 @@ export function ExamplesPanel({
               key={entry.question}
               type="button"
               onClick={() => onSelectQuestion(entry.question)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-2 text-left text-xs leading-snug text-[var(--text-primary)] transition-[border-color,background-color] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
+              className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-2 text-left text-xs leading-snug text-[var(--text-primary)] transition-[border-color,background-color] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
             >
               {entry.question}
             </button>

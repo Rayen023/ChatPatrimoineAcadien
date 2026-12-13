@@ -34,8 +34,8 @@ class ChatRequest(BaseModel):
 
 
 @router.get("/examples")
-async def examples_endpoint() -> dict[str, Any]:
-    return get_examples_payload()
+async def examples_endpoint(lang: Literal["fr", "en"] = "fr") -> dict[str, Any]:
+    return get_examples_payload(lang)
 
 
 @router.post("/chat")

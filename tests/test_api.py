@@ -17,6 +17,15 @@ def test_health_and_examples():
     assert len(data["topics"]) >= 4
     assert data["featured"]["url"].endswith("E-00175.jpg")
 
+    resp_en = client.get("/api/examples", params={"lang": "en"})
+    assert resp_en.status_code == 200
+    data_en = resp_en.json()
+    assert len(data_en["starters"]) == 3
+    assert data_en["starters"][0]["label"] != data["starters"][0]["label"]
+    assert data_en["starters"][0]["question"] != data["starters"][0]["question"]
+    assert data_en["topics"][0]["topic"] != data["topics"][0]["topic"]
+    assert data_en["topics"][0]["questions"][0] != data["topics"][0]["questions"][0]
+
 
 def test_chat_mock_streaming(monkeypatch):
     monkeypatch.setenv("CHAT_MOCK_AGENT", "1")

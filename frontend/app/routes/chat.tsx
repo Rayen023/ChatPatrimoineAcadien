@@ -3,6 +3,7 @@ import {
   AppShell,
   COMMON_UI_COPY,
   Composer,
+  ComposerNoticeBar,
   ConfirmButton,
   type Language,
   LanguageToggle,
@@ -35,13 +36,17 @@ export default function ChatRoute() {
   const common = COMMON_UI_COPY[language];
 
   useEffect(() => {
-    fetch("/api/examples")
+    let cancelled = false;
+    fetch(`/api/examples?lang=${language}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: ExamplesPayload | null) => {
-        if (data) setExamples(data);
+        if (data && !cancelled) setExamples(data);
       })
       .catch(() => {});
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
 
   const {
     messages,
@@ -91,7 +96,8 @@ export default function ChatRoute() {
       )}
       sidebarFooter={strings.footerAttribution}
       footer={
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-5xl space-y-2">
+          <ComposerNoticeBar language={language} />
           <Composer
             value={draft}
             onChange={setDraft}
@@ -135,15 +141,19 @@ export default function ChatRoute() {
           })}
           onRetry={regenerate}
           onRevise={reviseLastFailed}
-          renderMessageExtras={(msg) =>
-            !msg.pending && !msg.error ? (
+          renderMessageExtras={(msg) => {
+            if (msg.pending || msg.error) return null;
+            const items = msg.gallery ?? [];
+            const showEmptyNotice = msg.content.trim().length > 0;
+            if (items.length === 0 && !showEmptyNotice) return null;
+            return (
               <GalleryGrid
-                items={msg.gallery ?? []}
+                items={items}
                 strings={strings}
-                showEmptyNotice={msg.content.trim().length > 0}
+                showEmptyNotice={showEmptyNotice}
               />
-            ) : null
-          }
+            );
+          }}
         />
       )}
     </AppShell>
