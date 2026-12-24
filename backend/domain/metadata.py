@@ -16,7 +16,7 @@ IMAGE_URL = (
     r"""https?://[^\s<>"')\]|]+?\.jpg(?:[?#][^\s<>"')\]|]*)?(?=$|[\s<>"')\]|.,])"""
 )
 PHOTO_LINE = re.compile(
-    rf"^\s*(?:[-*]\s+)?\[\[(DIRECTE|LIÉE)\s*\|\s*({IMAGE_URL})"
+    rf"^\s*(?:[-*]\s+)?\[\[(DIRECT|RELATED)\s*\|\s*({IMAGE_URL})"
     r"(?:\s*\|\s*([^\]]+))?\s*\]\]\s*$",
     re.IGNORECASE,
 )
@@ -68,7 +68,7 @@ def parse_archive_response(
                 continue
             existing = photos.get(url)
             already_related = existing is not None and existing[0] == "related"
-            if match_type.upper() == "LIÉE":
+            if match_type.upper() == "RELATED":
                 detail_text = (detail or "").strip()
                 if detail_text or not already_related:
                     photos[url] = (

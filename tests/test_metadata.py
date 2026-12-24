@@ -18,8 +18,8 @@ def test_parse_archive_response_filters_unverified_urls():
     url2 = "https://pub-740e51598e1f42819ec53c13af8c4f0b.r2.dev/images/E-99999.jpg"
     content = (
         "Voici une photo.\n"
-        f"[[DIRECTE | {url1}]]\n"
-        f"[[LIÉE | {url2} | Année différente]]\n"
+        f"[[DIRECT | {url1}]]\n"
+        f"[[RELATED | {url2} | Année différente]]\n"
     )
     prose, photos = parse_archive_response(content, verified_urls={url1})
     assert prose == "Voici une photo."
