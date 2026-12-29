@@ -10,7 +10,7 @@ CLIENT_BUILD_DIR = REPO_ROOT / "frontend" / "build" / "client"
 PINECONE_INDEX_NAME = "short-descriptions"
 ARCHIVE_HOST = "pub-740e51598e1f42819ec53c13af8c4f0b.r2.dev"
 FEATURED_SAMPLE_URL = f"https://{ARCHIVE_HOST}/images/E-00175.jpg"
-DEFAULT_MODEL_FALLBACK = "deepseek/deepseek-v4.1-flash-1017"
+DEFAULT_MODEL_FALLBACK = "~deepseek/deepseek-flash-latest"
 
 
 def get_default_model() -> str:

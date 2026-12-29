@@ -14,7 +14,11 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from backend.core.config import get_env_float, get_env_int
-from backend.core.llm import get_chat_model
+from backend.core.llm import (
+    get_chat_model,
+    get_fallback_reasoning_effort,
+    get_reasoning_effort,
+)
 from backend.core.sse import format_sse
 from backend.domain.config import (
     FEATURED_SAMPLE_URL,
@@ -118,17 +122,42 @@ def get_compiled_graph() -> Any:
     tools = [search_image_archive_tool]
     llm = get_chat_model(
         model=get_default_model(),
-        fallback_model=get_fallback_model(),
+        fallback_model=None,
         temperature=0.0,
         max_output_tokens=get_chat_max_output_tokens(),
         timeout_seconds=get_openrouter_timeout(),
         max_retries=get_openrouter_max_retries(),
+        reasoning_effort=get_reasoning_effort(),
     )
     llm_with_tools = llm.bind_tools(tools)
 
+    fallback_model = get_fallback_model()
+    backup_with_tools = (
+        get_chat_model(
+            model=fallback_model,
+            fallback_model=None,
+            temperature=0.0,
+            max_output_tokens=get_chat_max_output_tokens(),
+            timeout_seconds=get_openrouter_timeout(),
+            max_retries=get_openrouter_max_retries(),
+            reasoning_effort=get_fallback_reasoning_effort(),
+        ).bind_tools(tools)
+        if fallback_model and fallback_model != get_default_model()
+        else None
+    )
+
     def llm_call(state: MessagesState) -> dict[str, list[Any]]:
         messages = [SystemMessage(content=SYSTEM_MESSAGE_CONTENT), *state["messages"]]
-        response = llm_with_tools.invoke(messages)
+        try:
+            response = llm_with_tools.invoke(messages)
+        except Exception as exc:
+            if backup_with_tools is None:
+                raise
+            logger.warning(
+                "Primary archive model failed (%s); trying fallback model",
+                type(exc).__name__,
+            )
+            response = backup_with_tools.invoke(messages)
         return {"messages": [response]}
 
     graph_builder = StateGraph(MessagesState)

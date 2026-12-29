@@ -3,13 +3,19 @@
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, Field
 
 from backend.core.config import get_env_bool
+from backend.core.limits import enforce_chat_rate_limit, enforce_transcribe_rate_limit
 from backend.core.sse import TurnRegistry, stream_sse_response
+from backend.core.transcription import (
+    TranscribeRequest,
+    TranscribeResponse,
+    transcribe_audio_base64,
+)
 from backend.domain.agent import (
     get_compiled_graph,
     stream_mock_events,
@@ -38,7 +44,7 @@ async def examples_endpoint(lang: Literal["fr", "en"] = "fr") -> dict[str, Any]:
     return get_examples_payload(lang)
 
 
-@router.post("/chat")
+@router.post("/chat", dependencies=[Depends(enforce_chat_rate_limit)])
 async def chat_endpoint(payload: ChatRequest, request: Request) -> StreamingResponse:
     conversation_id = (payload.conversation_id or "").strip() or str(uuid.uuid4())
 
@@ -69,3 +75,13 @@ async def chat_endpoint(payload: ChatRequest, request: Request) -> StreamingResp
         )
 
     return stream_sse_response(payload.turn_id, turn_registry, _producer)
+
+
+@router.post(
+    "/transcribe",
+    response_model=TranscribeResponse,
+    dependencies=[Depends(enforce_transcribe_rate_limit)],
+)
+async def transcribe_endpoint(payload: TranscribeRequest) -> TranscribeResponse:
+    text = await transcribe_audio_base64(payload.audio_base64, payload.format)
+    return TranscribeResponse(text=text)
